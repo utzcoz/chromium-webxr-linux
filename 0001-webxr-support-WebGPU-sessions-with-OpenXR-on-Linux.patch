@@ -1,7 +1,7 @@
-From 2a6ce63d718ac6849cd276b1cce51e919b58bccd Mon Sep 17 00:00:00 2001
+From 240674707a2ad12e0270dff489dd09d388fa0100 Mon Sep 17 00:00:00 2001
 From: utzcoz <utzcoz@outlook.com>
 Date: Sun, 4 Oct 2026 14:27:38 +0800
-Subject: [PATCH 4/6] webxr: support WebGPU sessions with OpenXR on Linux
+Subject: [PATCH 1/7] webxr: support WebGPU sessions with OpenXR on Linux
 
 WebGPU cannot write to the DMA-BUF shared images that the OpenXR
 backend uses on Linux (crbug.com/330385376), so the backend did not
@@ -21,15 +21,15 @@ on Linux.
 Bug: 506004811
 Change-Id: Ib3ec0aa75ea4917430c2ab40a9e2a5a45b5525c6
 ---
- .../linux/openxr_graphics_binding_vulkan.cc   | 11 ++-
- device/vr/openxr/openxr_device.cc             |  5 +-
- .../blink/renderer/modules/xr/BUILD.gn        |  7 ++
- third_party/blink/renderer/modules/xr/DEPS    |  4 +
- .../renderer/modules/xr/xr_gpu_binding.cc     | 17 +++-
- .../modules/xr/xr_gpu_copy_swap_chain.cc      | 94 +++++++++++++++++++
- .../modules/xr/xr_gpu_copy_swap_chain.h       | 44 +++++++++
- .../presubmit/audit_non_blink_usage.py        |  1 +
- 8 files changed, 175 insertions(+), 8 deletions(-)
+ .../linux/openxr_graphics_binding_vulkan.cc   |  11 +-
+ device/vr/openxr/openxr_device.cc             |   5 +-
+ .../blink/renderer/modules/xr/BUILD.gn        |   7 ++
+ third_party/blink/renderer/modules/xr/DEPS    |   4 +
+ .../renderer/modules/xr/xr_gpu_binding.cc     |  12 ++
+ .../modules/xr/xr_gpu_copy_swap_chain.cc      | 107 ++++++++++++++++++
+ .../modules/xr/xr_gpu_copy_swap_chain.h       |  44 +++++++
+ .../presubmit/audit_non_blink_usage.py        |   1 +
+ 8 files changed, 185 insertions(+), 6 deletions(-)
  create mode 100644 third_party/blink/renderer/modules/xr/xr_gpu_copy_swap_chain.cc
  create mode 100644 third_party/blink/renderer/modules/xr/xr_gpu_copy_swap_chain.h
 
@@ -85,10 +85,10 @@ index dbea0352ce92f..ebc404f9d0cdc 100644
    // Only support Plane Detection if the feature flag is enabled.
    if (base::FeatureList::IsEnabled(features::kWebXRPlaneDetection)) {
 diff --git a/third_party/blink/renderer/modules/xr/BUILD.gn b/third_party/blink/renderer/modules/xr/BUILD.gn
-index a42b807aa265e..9a36fce2aa9e6 100644
+index f9791f7b955ce..0c28c2a671f45 100644
 --- a/third_party/blink/renderer/modules/xr/BUILD.gn
 +++ b/third_party/blink/renderer/modules/xr/BUILD.gn
-@@ -186,6 +186,13 @@ blink_modules_sources("xr") {
+@@ -188,6 +188,13 @@ blink_modules_sources("xr") {
      "xr_webgl_texture_array_swap_chain.h",
    ]
  
@@ -129,7 +129,7 @@ index 431d5cf8bc8f4..7d7d094c17b2f 100644
      "+ui/gfx/transform.h",
  ]
 diff --git a/third_party/blink/renderer/modules/xr/xr_gpu_binding.cc b/third_party/blink/renderer/modules/xr/xr_gpu_binding.cc
-index 675786c7fed59..06115a414cce4 100644
+index 675786c7fed59..2de225afd867d 100644
 --- a/third_party/blink/renderer/modules/xr/xr_gpu_binding.cc
 +++ b/third_party/blink/renderer/modules/xr/xr_gpu_binding.cc
 @@ -4,6 +4,7 @@
@@ -151,18 +151,15 @@ index 675786c7fed59..06115a414cce4 100644
  namespace blink {
  
  namespace {
-@@ -137,9 +142,18 @@ XRProjectionLayer* XRGPUBinding::createProjectionLayer(
-   color_desc.dimension = wgpu::TextureDimension::e2D;
+@@ -138,8 +143,15 @@ XRProjectionLayer* XRGPUBinding::createProjectionLayer(
  
    XRGPUSwapChain* color_swap_chain;
-+  V8XRTextureType::Enum texture_type = V8XRTextureType::Enum::kTextureArray;
    if (session()->xr()->frameProvider()->DrawingIntoSharedBuffer()) {
 +#if BUILDFLAG(IS_LINUX)
 +    // WebGPU cannot write to the DMA-BUF shared buffers of Linux
 +    // (crbug.com/330385376), so the side-by-side texture is copied into them.
 +    color_swap_chain =
 +        MakeGarbageCollected<XRGPUCopySwapChain>(device_, color_desc);
-+    texture_type = V8XRTextureType::Enum::kTexture;
 +#else
      color_swap_chain =
          MakeGarbageCollected<XRGPUMailboxSwapChain>(device_, color_desc);
@@ -170,22 +167,12 @@ index 675786c7fed59..06115a414cce4 100644
    } else {
      // TODO(crbug.com/359418629): Replace with a shared image swap chain.
      color_swap_chain =
-@@ -175,8 +189,7 @@ XRProjectionLayer* XRGPUBinding::createProjectionLayer(
-                                            : V8XRLayerLayout::Enum::kMono;
- 
-   return MakeGarbageCollected<XRProjectionLayer>(
--      session(), this, drawing_context, layout,
--      V8XRTextureType::Enum::kTextureArray);
-+      session(), this, drawing_context, layout, texture_type);
- }
- 
- XRGPUSubImage* XRGPUBinding::getViewSubImage(XRProjectionLayer* layer,
 diff --git a/third_party/blink/renderer/modules/xr/xr_gpu_copy_swap_chain.cc b/third_party/blink/renderer/modules/xr/xr_gpu_copy_swap_chain.cc
 new file mode 100644
-index 0000000000000..0200505255c88
+index 0000000000000..b13904373f0b1
 --- /dev/null
 +++ b/third_party/blink/renderer/modules/xr/xr_gpu_copy_swap_chain.cc
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,107 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -222,18 +209,22 @@ index 0000000000000..0200505255c88
 +
 +GPUTexture* XRGPUCopySwapChain::ProduceTexture() {
 +  auto wrapper = SharedGpuContext::ContextProviderWrapper();
-+  if (!shared_image_ && wrapper) {
-+    gpu::SharedImageUsageSet usage = gpu::SHARED_IMAGE_USAGE_WEBGPU_READ |
-+                                     gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE |
-+                                     gpu::SHARED_IMAGE_USAGE_RASTER_READ;
-+    gpu::SharedImageInterface* sii =
-+        wrapper->ContextProvider().SharedImageInterface();
-+    shared_image_ = sii->CreateSharedImage(
-+        {viz::SinglePlaneFormat::kRGBA_8888,
-+         gfx::Size(descriptor_.size.width, descriptor_.size.height),
-+         gfx::ColorSpace::CreateSRGB(), usage, "XRGPUCopySwapChain"},
-+        gpu::kNullSurfaceHandle);
-+    sync_token_ = sii->GenVerifiedSyncToken();
++  if (!shared_image_ && wrapper &&
++      !wrapper->ContextProvider().IsContextLost()) {
++    if (gpu::SharedImageInterface* sii =
++            wrapper->ContextProvider().SharedImageInterface()) {
++      gpu::SharedImageUsageSet usage = gpu::SHARED_IMAGE_USAGE_WEBGPU_READ |
++                                       gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE |
++                                       gpu::SHARED_IMAGE_USAGE_RASTER_READ;
++      shared_image_ = sii->CreateSharedImage(
++          {viz::SinglePlaneFormat::kRGBA_8888,
++           gfx::Size(descriptor_.size.width, descriptor_.size.height),
++           gfx::ColorSpace::CreateSRGB(), usage, "XRGPUCopySwapChain"},
++          gpu::kNullSurfaceHandle);
++      if (shared_image_) {
++        sync_token_ = sii->GenVerifiedSyncToken();
++      }
++    }
 +  }
 +  if (!shared_image_) {
 +    return GPUTexture::Create(device(), &descriptor_);
@@ -255,15 +246,19 @@ index 0000000000000..0200505255c88
 +    return;
 +  }
 +  sync_token_ = texture->DissociateMailbox();
++  shared_image_->UpdateDestructionSyncToken(sync_token_);
 +
 +  auto wrapper = SharedGpuContext::ContextProviderWrapper();
++  if (!wrapper || !layer() || !layer()->HasSharedImage()) {
++    return;
++  }
 +  const XRSharedImageData& dest = layer()->SharedImage();
-+  if (!wrapper || !dest.shared_image) {
++  gpu::raster::RasterInterface* raster_interface =
++      wrapper->ContextProvider().RasterInterface();
++  if (!dest.shared_image || !raster_interface) {
 +    return;
 +  }
 +
-+  gpu::raster::RasterInterface* raster_interface =
-+      wrapper->ContextProvider().RasterInterface();
 +  std::unique_ptr<gpu::RasterScopedAccess> src_access =
 +      shared_image_->BeginRasterAccess(raster_interface, sync_token_,
 +                                       /*readonly=*/true);
@@ -276,6 +271,11 @@ index 0000000000000..0200505255c88
 +      gfx::Rect(shared_image_->size()), gfx::Rect(dest.shared_image->size()));
 +  gpu::RasterScopedAccess::EndAccess(std::move(dst_access));
 +  sync_token_ = gpu::RasterScopedAccess::EndAccess(std::move(src_access));
++  shared_image_->UpdateDestructionSyncToken(sync_token_);
++  if (sync_token_.HasData()) {
++    int8_t* sync_token_data = sync_token_.GetData();
++    raster_interface->VerifySyncTokensCHROMIUM(&sync_token_data, 1);
++  }
 +  raster_interface->Flush();
 +}
 +
@@ -331,10 +331,10 @@ index 0000000000000..849013fb6a29e
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_MODULES_XR_XR_GPU_COPY_SWAP_CHAIN_H_
 diff --git a/third_party/blink/tools/blinkpy/presubmit/audit_non_blink_usage.py b/third_party/blink/tools/blinkpy/presubmit/audit_non_blink_usage.py
-index 944fa4f8cbbac..d1b14c9baacc1 100755
+index 7be77b9fd9d4c..868203a0a8f2b 100755
 --- a/third_party/blink/tools/blinkpy/presubmit/audit_non_blink_usage.py
 +++ b/third_party/blink/tools/blinkpy/presubmit/audit_non_blink_usage.py
-@@ -1881,6 +1881,7 @@ _CONFIG = [
+@@ -1934,6 +1934,7 @@ _CONFIG = [
              'gpu::ContextSupport',
              'gpu::gles2::GLES2Interface',
              'gpu::ImageInfo',
@@ -342,3 +342,6 @@ index 944fa4f8cbbac..d1b14c9baacc1 100755
              'gpu::Mailbox',
              'gpu::raster::RasterInterface',
              'gpu::RasterScopedAccess',
+-- 
+2.55.0
+

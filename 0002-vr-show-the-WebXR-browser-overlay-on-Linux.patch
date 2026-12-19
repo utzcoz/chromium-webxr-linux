@@ -1,7 +1,7 @@
-From d66c0ccf356d6d51894018e47a234dd6e07cfb39 Mon Sep 17 00:00:00 2001
+From af70cb83e73273170592b19c793dbe004c68d9de Mon Sep 17 00:00:00 2001
 From: utzcoz <utzcoz@outlook.com>
 Date: Sun, 18 Oct 2026 20:35:14 +0800
-Subject: [PATCH 5/6] vr: show the WebXR browser overlay on Linux
+Subject: [PATCH 2/7] vr: show the WebXR browser overlay on Linux
 
 The in-headset browser overlay (permission prompts and capture
 indicators) was turned off on Linux: OpenXrDevice dropped the
@@ -20,29 +20,26 @@ Turn it on:
   shows with a small graphics pipeline. While the overlay hides
   WebXR, and in the base layer above the page's own layers, it is
   drawn over a cleared image instead.
-- SendFrameData() keeps the shared images of a frame it suppresses.
-  A frame started just before the overlay hid WebXR had them, and
-  Blink DCHECKs that every frame with an id does.
 
 Bug: 506004811
 Change-Id: Id815250e4c1b40132e9fb4e0fa43c42df7db571f
 ---
  chrome/browser/vr/BUILD.gn                    |   9 +
  chrome/browser/vr/graphics_delegate.cc        |   4 +
- chrome/browser/vr/graphics_delegate_linux.cc  | 177 +++++++
+ chrome/browser/vr/graphics_delegate_linux.cc  | 188 +++++++
  chrome/browser/vr/graphics_delegate_linux.h   |  68 +++
- .../linux/openxr_graphics_binding_vulkan.cc   | 147 +++++-
+ .../linux/openxr_graphics_binding_vulkan.cc   | 151 +++++-
  .../linux/openxr_graphics_binding_vulkan.h    |  34 ++
  ...openxr_graphics_binding_vulkan_unittest.cc |   6 +-
- .../vr/openxr/linux/openxr_vulkan_context.cc  | 469 ++++++++++++++++++
+ .../vr/openxr/linux/openxr_vulkan_context.cc  | 479 ++++++++++++++++++
  .../vr/openxr/linux/openxr_vulkan_context.h   |  42 ++
  device/vr/openxr/openxr_device.cc             |   4 -
- 10 files changed, 949 insertions(+), 11 deletions(-)
+ 10 files changed, 974 insertions(+), 11 deletions(-)
  create mode 100644 chrome/browser/vr/graphics_delegate_linux.cc
  create mode 100644 chrome/browser/vr/graphics_delegate_linux.h
 
 diff --git a/chrome/browser/vr/BUILD.gn b/chrome/browser/vr/BUILD.gn
-index 99256a7c0c2fd..e8ba491360e07 100644
+index bfa79eec85e87..0780c6e4ffe1e 100644
 --- a/chrome/browser/vr/BUILD.gn
 +++ b/chrome/browser/vr/BUILD.gn
 @@ -292,6 +292,15 @@ if (enable_vr) {
@@ -85,10 +82,10 @@ index 9fbc8271e0eed..b326cd6550c84 100644
    return nullptr;
 diff --git a/chrome/browser/vr/graphics_delegate_linux.cc b/chrome/browser/vr/graphics_delegate_linux.cc
 new file mode 100644
-index 0000000000000..b598fdaf165d8
+index 0000000000000..ed864f876f6ce
 --- /dev/null
 +++ b/chrome/browser/vr/graphics_delegate_linux.cc
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,188 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -110,22 +107,26 @@ index 0000000000000..b598fdaf165d8
 +namespace vr {
 +
 +GraphicsDelegateLinux::GraphicsDelegateLinux() = default;
-+GraphicsDelegateLinux::~GraphicsDelegateLinux() = default;
++GraphicsDelegateLinux::~GraphicsDelegateLinux() {
++  ResetMemoryBuffer();
++}
 +
 +void GraphicsDelegateLinux::Initialize(base::OnceClosure on_initialized) {
 +  gpu::GpuChannelEstablishFactory* factory =
 +      content::GetGpuChannelEstablishFactory();
 +  gpu_channel_host_ = factory->EstablishGpuChannelSync();
 +
-+  context_provider_ = viz::ContextProviderCommandBuffer::CreateForGL(
-+      gpu_channel_host_, content::kGpuStreamIdDefault,
-+      content::kGpuStreamPriorityUI, GURL("chrome://gpu/VrUiLinux"),
-+      viz::command_buffer_metrics::ContextType::XR_COMPOSITING);
++  if (gpu_channel_host_) {
++    context_provider_ = viz::ContextProviderCommandBuffer::CreateForGL(
++        gpu_channel_host_, content::kGpuStreamIdDefault,
++        content::kGpuStreamPriorityUI, GURL("chrome://gpu/VrUiLinux"),
++        viz::command_buffer_metrics::ContextType::XR_COMPOSITING);
 +
-+  if (context_provider_->BindToCurrentSequence() ==
-+      gpu::ContextResult::kSuccess) {
-+    gl_ = context_provider_->ContextGL();
-+    sii_ = context_provider_->SharedImageInterface();
++    if (context_provider_->BindToCurrentSequence() ==
++        gpu::ContextResult::kSuccess) {
++      gl_ = context_provider_->ContextGL();
++      sii_ = context_provider_->SharedImageInterface();
++    }
 +  }
 +
 +  std::move(on_initialized).Run();
@@ -148,18 +149,21 @@ index 0000000000000..b598fdaf165d8
 +}
 +
 +void GraphicsDelegateLinux::ClearContext() {
-+  gles2::SetGLContext(nullptr);
++  if (gl_) {
++    gles2::SetGLContext(nullptr);
++  }
 +}
 +
 +bool GraphicsDelegateLinux::PreRender() {
-+  if (!gl_) {
++  if (!gl_ || !sii_) {
 +    return false;
 +  }
 +
 +  BindContext();
 +
-+  // Create a memory buffer and a shared image referencing that memory buffer.
++  // Create a SharedImage for the overlay if needed.
 +  if (!EnsureMemoryBuffer()) {
++    ClearContext();
 +    return false;
 +  }
 +
@@ -183,12 +187,16 @@ index 0000000000000..b598fdaf165d8
 +                            scoped_shared_image_access_->texture_id(), 0);
 +
 +  if (gl_->GetError() != GL_NO_ERROR) {
++    gl_->BindFramebuffer(GL_FRAMEBUFFER, 0);
++    gl_->DeleteFramebuffers(1, &draw_frame_buffer_);
++    draw_frame_buffer_ = 0;
 +    gpu::SharedImageTexture::ScopedAccess::EndAccess(
 +        std::move(scoped_shared_image_access_));
 +    shared_image_texture_.reset();
 +    // Clear any remaining GL errors.
 +    while (gl_->GetError() != GL_NO_ERROR) {
 +    }
++    ClearContext();
 +    return false;
 +  }
 +
@@ -341,7 +349,7 @@ index 0000000000000..326a9bc6cb678
 +
 +#endif  // CHROME_BROWSER_VR_GRAPHICS_DELEGATE_LINUX_H_
 diff --git a/device/vr/openxr/linux/openxr_graphics_binding_vulkan.cc b/device/vr/openxr/linux/openxr_graphics_binding_vulkan.cc
-index 8bb6d227a625c..a0565f45032a5 100644
+index 8bb6d227a625c..11f0a3a4cdf0f 100644
 --- a/device/vr/openxr/linux/openxr_graphics_binding_vulkan.cc
 +++ b/device/vr/openxr/linux/openxr_graphics_binding_vulkan.cc
 @@ -13,18 +13,22 @@
@@ -441,7 +449,7 @@ index 8bb6d227a625c..a0565f45032a5 100644
  }
  
  void OpenXrGraphicsBindingVulkan::CleanupWithoutSubmit() {
-@@ -438,11 +491,97 @@ bool OpenXrGraphicsBindingVulkan::SetOverlayTexture(
+@@ -438,11 +491,101 @@ bool OpenXrGraphicsBindingVulkan::SetOverlayTexture(
      const gpu::SyncToken& sync_token,
      const gfx::RectF& left,
      const gfx::RectF& right) {
@@ -466,6 +474,9 @@ index 8bb6d227a625c..a0565f45032a5 100644
 +    return false;
 +  }
 +  const gfx::Size size = overlay_shared_image_->size();
++  if (size.IsEmpty()) {
++    return false;
++  }
 +  // Recreate the copy for a new size, or with the new GPU context after the
 +  // old one was lost.
 +  if (!overlay_copy_ || overlay_copy_->size() != size ||
@@ -513,7 +524,8 @@ index 8bb6d227a625c..a0565f45032a5 100644
 +                             overlay_copy_->GetTextureTarget(),
 +                             dst_access->texture_id(), 0, 0, 0, 0, 0,
 +                             size.width(), size.height(), false, false, false);
-+  gpu::SharedImageTexture::ScopedAccess::EndAccess(std::move(dst_access));
++  overlay_copy_->UpdateDestructionSyncToken(
++      gpu::SharedImageTexture::ScopedAccess::EndAccess(std::move(dst_access)));
 +  gpu::SharedImageTexture::ScopedAccess::EndAccess(std::move(src_access));
 +  // Like the D3D11 binding, finish before compositing.
 +  gl->Finish();
@@ -644,7 +656,7 @@ index 8093b026591a1..d75bace7bc961 100644
  
  TEST_F(OpenXrGraphicsBindingVulkanTest, CanCreateSession) {
 diff --git a/device/vr/openxr/linux/openxr_vulkan_context.cc b/device/vr/openxr/linux/openxr_vulkan_context.cc
-index 5b3c6aed344e1..25cdeb70854c6 100644
+index e788b9ad18b60..c8b6dcb9cbbf4 100644
 --- a/device/vr/openxr/linux/openxr_vulkan_context.cc
 +++ b/device/vr/openxr/linux/openxr_vulkan_context.cc
 @@ -8,6 +8,8 @@
@@ -656,7 +668,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
  #include <string_view>
  #include <vector>
  
-@@ -30,6 +32,102 @@ namespace device {
+@@ -29,6 +31,102 @@ namespace device {
  namespace {
  // gpu::VulkanFunctionPointers requires Vulkan 1.1 or newer.
  constexpr uint32_t kVulkanApiVersion = VK_API_VERSION_1_1;
@@ -759,7 +771,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
  }  // namespace
  
  OpenXrVulkanContext::OpenXrVulkanContext() = default;
-@@ -54,6 +152,7 @@ void OpenXrVulkanContext::DestroyCommandPool() {
+@@ -53,6 +151,7 @@ void OpenXrVulkanContext::DestroyCommandPool() {
  }
  
  void OpenXrVulkanContext::DestroyVulkanState() {
@@ -767,7 +779,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
    DestroyCommandPool();
    vk_queue_ = VK_NULL_HANDLE;  // Queue lifetime is tied to VkDevice.
    if (vk_device_ != VK_NULL_HANDLE) {
-@@ -831,4 +930,374 @@ bool OpenXrVulkanContext::CopyToSwapchainImage(IntermediateImage& src_image,
+@@ -834,4 +933,384 @@ bool OpenXrVulkanContext::CopyToSwapchainImage(IntermediateImage& src_image,
    return true;
  }
  
@@ -800,12 +812,14 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +  attachment.initialLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 +  if (vkCreateRenderPass(vk_device_, &pass_ci, nullptr, &overlay_load_pass_) !=
 +      VK_SUCCESS) {
++    DestroyOverlayPipeline();
 +    return false;
 +  }
 +  attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
 +  attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 +  if (vkCreateRenderPass(vk_device_, &pass_ci, nullptr, &overlay_clear_pass_) !=
 +      VK_SUCCESS) {
++    DestroyOverlayPipeline();
 +    return false;
 +  }
 +
@@ -817,6 +831,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +  sampler_ci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
 +  if (vkCreateSampler(vk_device_, &sampler_ci, nullptr, &overlay_sampler_) !=
 +      VK_SUCCESS) {
++    DestroyOverlayPipeline();
 +    return false;
 +  }
 +
@@ -830,6 +845,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +  set_layout_ci.pBindings = &binding;
 +  if (vkCreateDescriptorSetLayout(vk_device_, &set_layout_ci, nullptr,
 +                                  &overlay_set_layout_) != VK_SUCCESS) {
++    DestroyOverlayPipeline();
 +    return false;
 +  }
 +  VkDescriptorPoolSize pool_size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1};
@@ -840,6 +856,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +  pool_ci.pPoolSizes = &pool_size;
 +  if (vkCreateDescriptorPool(vk_device_, &pool_ci, nullptr,
 +                             &overlay_descriptor_pool_) != VK_SUCCESS) {
++    DestroyOverlayPipeline();
 +    return false;
 +  }
 +  VkDescriptorSetAllocateInfo set_ai{
@@ -849,6 +866,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +  set_ai.pSetLayouts = &overlay_set_layout_;
 +  if (vkAllocateDescriptorSets(vk_device_, &set_ai, &overlay_descriptor_set_) !=
 +      VK_SUCCESS) {
++    DestroyOverlayPipeline();
 +    return false;
 +  }
 +
@@ -862,6 +880,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +  layout_ci.pPushConstantRanges = &push_range;
 +  if (vkCreatePipelineLayout(vk_device_, &layout_ci, nullptr,
 +                             &overlay_pipeline_layout_) != VK_SUCCESS) {
++    DestroyOverlayPipeline();
 +    return false;
 +  }
 +
@@ -949,7 +968,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +    vkDestroyShaderModule(vk_device_, stage.module, nullptr);
 +  }
 +  if (result != VK_SUCCESS) {
-+    overlay_pipeline_ = VK_NULL_HANDLE;
++    DestroyOverlayPipeline();
 +    return false;
 +  }
 +  overlay_target_format_ = format;
@@ -985,7 +1004,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +                                      IntermediateImage& overlay,
 +                                      VkFormat overlay_format,
 +                                      base::span<const OverlayDraw> draws) {
-+  if (!EnsureOverlayPipeline(dst_format)) {
++  if (dst_size.IsEmpty() || !EnsureOverlayPipeline(dst_format)) {
 +    DLOG(ERROR) << __func__ << ": cannot create the overlay pipeline";
 +    return false;
 +  }
@@ -1041,18 +1060,23 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +            vkBeginCommandBuffer(vk_command_buffer_, &begin_info) == VK_SUCCESS;
 +  if (success) {
 +    std::vector<VkImageMemoryBarrier> barriers;
++    VkPipelineStageFlags src_stages = 0;
++    VkPipelineStageFlags dst_stages = 0;
 +    VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
 +    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 +    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 +    barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-+    if (!draws.empty() && overlay.current_layout != VK_IMAGE_LAYOUT_GENERAL) {
-+      // First use; later frames keep GENERAL, which the GPU process's writes
-+      // through the DMA-BUF leave untouched.
++    if (!draws.empty()) {
++      // Transition from UNDEFINED on first use, and invalidate shader caches
++      // for the GPU process's DMA-BUF writes on every frame.
++      barrier.srcAccessMask = 0;
 +      barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
 +      barrier.oldLayout = overlay.current_layout;
 +      barrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
 +      barrier.image = overlay.image;
 +      barriers.push_back(barrier);
++      src_stages |= VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
++      dst_stages |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
 +    }
 +    if (!clear_alpha) {
 +      // Draw over what CopyToSwapchainImage() wrote.
@@ -1063,14 +1087,13 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +      barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 +      barrier.image = dst;
 +      barriers.push_back(barrier);
++      src_stages |= VK_PIPELINE_STAGE_TRANSFER_BIT;
++      dst_stages |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
 +    }
 +    if (!barriers.empty()) {
-+      vkCmdPipelineBarrier(
-+          vk_command_buffer_,
-+          VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
-+          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-+              VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-+          0, 0, nullptr, 0, nullptr, barriers.size(), barriers.data());
++      vkCmdPipelineBarrier(vk_command_buffer_, src_stages, dst_stages, 0, 0,
++                           nullptr, 0, nullptr, barriers.size(),
++                           barriers.data());
 +    }
 +
 +    VkClearValue clear_value{};
@@ -1124,14 +1147,13 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
 +    submit.commandBufferCount = 1;
 +    submit.pCommandBuffers = &vk_command_buffer_;
-+    vkResetFences(vk_device_, 1, &vk_frame_fence_);
 +    success =
-+        vkQueueSubmit(vk_queue_, 1, &submit, vk_frame_fence_) == VK_SUCCESS;
-+    if (success) {
-+      vkWaitForFences(vk_device_, 1, &vk_frame_fence_, VK_TRUE, UINT64_MAX);
-+      if (!draws.empty()) {
-+        overlay.current_layout = VK_IMAGE_LAYOUT_GENERAL;
-+      }
++        vkResetFences(vk_device_, 1, &vk_frame_fence_) == VK_SUCCESS &&
++        vkQueueSubmit(vk_queue_, 1, &submit, vk_frame_fence_) == VK_SUCCESS &&
++        vkWaitForFences(vk_device_, 1, &vk_frame_fence_, VK_TRUE, UINT64_MAX) ==
++            VK_SUCCESS;
++    if (success && !draws.empty()) {
++      overlay.current_layout = VK_IMAGE_LAYOUT_GENERAL;
 +    }
 +  }
 +
@@ -1143,7 +1165,7 @@ index 5b3c6aed344e1..25cdeb70854c6 100644
 +
  }  // namespace device
 diff --git a/device/vr/openxr/linux/openxr_vulkan_context.h b/device/vr/openxr/linux/openxr_vulkan_context.h
-index 25e43b56c2487..fc4ebb7850d47 100644
+index f07e64eb200e8..aa41e1faff5e0 100644
 --- a/device/vr/openxr/linux/openxr_vulkan_context.h
 +++ b/device/vr/openxr/linux/openxr_vulkan_context.h
 @@ -5,11 +5,16 @@
@@ -1238,3 +1260,6 @@ index ebc404f9d0cdc..1f80ae4dc0b0d 100644
  
    std::move(request_session_callback_).Run(std::move(session_result));
  
+-- 
+2.55.0
+

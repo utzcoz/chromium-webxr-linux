@@ -1,0 +1,345 @@
+From 39b22dd28cb9fc73739098daebee859d03eb4d86 Mon Sep 17 00:00:00 2001
+From: utzcoz <utzcoz@outlook.com>
+Date: Tue, 17 Nov 2026 00:09:26 +0800
+Subject: [PATCH 4/7] vr: enable OpenXR browser tests on Wayland
+
+Keep XrTestRequirement::DRI3 strictly for X11 and add
+XrTestRequirement::WAYLAND_NATIVE_PIXMAP to validate Wayland BGRA
+native-pixmap support after browser startup, so unsupported compositors
+skip safely. Add backend-selection regression coverage.
+
+Bug: 506004811
+Change-Id: I066deb1ad44def1425847a019647514547c04a8d
+---
+ chrome/browser/vr/BUILD.gn                    |  13 +++
+ .../browser/vr/test/conditional_skipping.cc   |  53 ++++++++-
+ chrome/browser/vr/test/conditional_skipping.h |  12 +-
+ .../vr/test/conditional_skipping_unittest.cc  | 106 ++++++++++++++++++
+ .../browser/vr/test/webxr_vr_browser_test.cc  |  14 ++-
+ .../browser/vr/test/webxr_vr_browser_test.h   |   3 +
+ 6 files changed, 193 insertions(+), 8 deletions(-)
+ create mode 100644 chrome/browser/vr/test/conditional_skipping_unittest.cc
+
+diff --git a/chrome/browser/vr/BUILD.gn b/chrome/browser/vr/BUILD.gn
+index 0780c6e4ffe1e..b83a12ac400be 100644
+--- a/chrome/browser/vr/BUILD.gn
++++ b/chrome/browser/vr/BUILD.gn
+@@ -128,10 +128,23 @@ source_set("xr_browser_tests_common") {
+     deps += [ "//device/vr/android/cardboard:vr_cardboard" ]
+   }
+ 
++  if (is_linux && use_ozone) {
++    sources += [ "test/conditional_skipping_unittest.cc" ]
++    deps += [
++      "//base/test:test_support",
++      "//components/viz/common/resources:shared_image_format",
++      "//ui/gfx:buffer_types",
++      "//ui/ozone",
++    ]
++  }
++
+   deps += [ "//ui/base:ozone_buildflags" ]
+   if (ozone_platform_x11) {
+     deps += [ "//ui/gfx/x" ]
+   }
++  if (is_linux && ozone_platform_x11) {
++    deps += [ "//ui/linux:display_server_utils" ]
++  }
+ 
+   if (enable_vr && is_win) {
+     deps += [ "//device/vr:directx_helpers" ]
+diff --git a/chrome/browser/vr/test/conditional_skipping.cc b/chrome/browser/vr/test/conditional_skipping.cc
+index 5662cb4f54763..d8ac19f70597a 100644
+--- a/chrome/browser/vr/test/conditional_skipping.cc
++++ b/chrome/browser/vr/test/conditional_skipping.cc
+@@ -16,9 +16,18 @@
+ #include "device/vr/windows/d3d11_device_helpers.h"
+ #endif  // BUILDFLAG(IS_WIN)
+ 
++#if BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
++#include "components/viz/common/resources/shared_image_format.h"
++#include "ui/gfx/buffer_types.h"
++#include "ui/ozone/public/ozone_platform.h"
++#endif
++
+ #if BUILDFLAG(IS_LINUX) && BUILDFLAG(SUPPORTS_OZONE_X11)
++#include "base/command_line.h"
+ #include "ui/gfx/x/connection.h"
+ #include "ui/gfx/x/dri3.h"
++#include "ui/linux/display_server_utils.h"
++#include "ui/ozone/public/ozone_switches.h"
+ #endif
+ 
+ namespace vr {
+@@ -36,22 +45,55 @@ std::string CheckDirectX_11_1() {
+ #endif  // BUILDFLAG(IS_WIN)
+ }
+ 
+-std::string CheckDri3() {
++std::string CheckDri3([[maybe_unused]] bool after_browser_startup) {
+ #if BUILDFLAG(IS_LINUX) && BUILDFLAG(SUPPORTS_OZONE_X11)
++  if (after_browser_startup) {
++    return "";
++  }
++  // Mirror Chrome's platform selection without caching it or changing the
++  // command line before the browser has finished setting it up.
++  base::CommandLine command_line(*base::CommandLine::ForCurrentProcess());
++  ui::SetOzonePlatformForLinuxIfNeeded(command_line);
++  if (command_line.GetSwitchValueASCII(switches::kOzonePlatform) != "x11") {
++    return "";
++  }
++
+   // The GPU process needs DRI3 to share WebXR frames as DMA-BUFs.
+   x11::Connection connection;
+   if (connection.Ready() && connection.dri3().present()) {
+     return "";
+   }
+   return "DRI3 required, but not supported by the X server";
++#elif BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
++  // Non-X11 Linux Ozone builds (e.g. Wayland-only) do not use X11/DRI3.
++  return "";
+ #else
+   return "DRI3 required, but not on Linux with X11";
+ #endif
+ }
+ 
++std::string CheckWaylandNativePixmap(
++    [[maybe_unused]] bool after_browser_startup) {
++#if BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
++  if (!after_browser_startup || !ui::OzonePlatform::IsInitialized() ||
++      !ui::OzonePlatform::RunningOnWaylandForTest()) {
++    return "";
++  }
++  // The fake runtime offers BGRA, which the Vulkan binding prefers.
++  if (ui::OzonePlatform::GetInstance()->IsNativePixmapConfigSupported(
++          viz::SinglePlaneFormat::kBGRA_8888, gfx::BufferUsage::GPU_READ)) {
++    return "";
++  }
++  return "Wayland requires BGRA native-pixmap support for WebXR frame sharing";
++#else
++  return "";
++#endif
++}
++
+ std::string CheckXrRequirements(
+     const std::vector<XrTestRequirement>& requirements_vector,
+-    const std::unordered_set<std::string>& ignored_set) {
++    const std::unordered_set<std::string>& ignored_set,
++    bool after_browser_startup) {
+   if (ignored_set.count("*") == 1) {
+     LOG(WARNING) << "Skipping all runtime requirement checks due to wildcard "
+                  << "in set of requirements to ignore";
+@@ -70,7 +112,10 @@ std::string CheckXrRequirements(
+         ret = CheckDirectX_11_1();
+         break;
+       case XrTestRequirement::DRI3:
+-        ret = CheckDri3();
++        ret = CheckDri3(after_browser_startup);
++        break;
++      case XrTestRequirement::WAYLAND_NATIVE_PIXMAP:
++        ret = CheckWaylandNativePixmap(after_browser_startup);
+         break;
+     }
+     if (ret != "")
+@@ -85,6 +130,8 @@ std::string XrTestRequirementToString(XrTestRequirement requirement) {
+       return "DirectX_11.1";
+     case XrTestRequirement::DRI3:
+       return "DRI3";
++    case XrTestRequirement::WAYLAND_NATIVE_PIXMAP:
++      return "WaylandNativePixmap";
+     default:
+       return "Unknown requirement";
+   }
+diff --git a/chrome/browser/vr/test/conditional_skipping.h b/chrome/browser/vr/test/conditional_skipping.h
+index 9d98b05985e20..59c65dd8a2263 100644
+--- a/chrome/browser/vr/test/conditional_skipping.h
++++ b/chrome/browser/vr/test/conditional_skipping.h
+@@ -19,20 +19,24 @@ namespace vr {
+ 
+ enum class XrTestRequirement {
+   DIRECTX_11_1,  // Only supported on machines with GPUs that support DX 11.1
+-  DRI3,          // Only supported on X servers with DRI3
++  DRI3,          // Only supported on X11 servers with DRI3 (e.g. not Xvfb)
++  WAYLAND_NATIVE_PIXMAP,  // Only supported on Wayland with BGRA native pixmaps
+ };
+ 
+ std::string CheckXrRequirements(
+     const std::vector<XrTestRequirement>& requirements_vector,
+-    const std::unordered_set<std::string>& ignored_set);
++    const std::unordered_set<std::string>& ignored_set,
++    bool after_browser_startup = false);
+ 
+ std::string XrTestRequirementToString(XrTestRequirement requirement);
+ 
+ inline bool CheckXrRequirementsHelper(
+     const std::vector<XrTestRequirement>& requirements_vector,
+     const std::unordered_set<std::string>& ignored_set,
+-    bool* setup_skipped) {
+-  auto failure_message = CheckXrRequirements(requirements_vector, ignored_set);
++    bool* setup_skipped,
++    bool after_browser_startup = false) {
++  auto failure_message = CheckXrRequirements(requirements_vector, ignored_set,
++                                             after_browser_startup);
+   if (failure_message != "") {
+     // Newlines to help the skip message stand out in the log.
+     LOG(WARNING) << "\n\nSkipping test due to reason: " << failure_message
+diff --git a/chrome/browser/vr/test/conditional_skipping_unittest.cc b/chrome/browser/vr/test/conditional_skipping_unittest.cc
+new file mode 100644
+index 0000000000000..8d82e50ac3f56
+--- /dev/null
++++ b/chrome/browser/vr/test/conditional_skipping_unittest.cc
+@@ -0,0 +1,106 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/vr/test/conditional_skipping.h"
++
++#include <string>
++#include <unordered_set>
++
++#include "base/scoped_environment_variable_override.h"
++#include "base/test/scoped_command_line.h"
++#include "testing/gtest/include/gtest/gtest.h"
++#include "ui/base/ozone_buildflags.h"
++#include "ui/gfx/switches.h"
++#include "ui/ozone/public/ozone_switches.h"
++
++namespace vr {
++namespace {
++
++class XrLinuxGraphicsRequirementTest : public testing::Test {
++ protected:
++  void SetUp() override {
++    command_line()->RemoveSwitch(switches::kOzonePlatform);
++    command_line()->RemoveSwitch(switches::kX11Display);
++  }
++
++  base::CommandLine* command_line() {
++    return scoped_command_line_.GetProcessCommandLine();
++  }
++
++  std::string Check(const std::unordered_set<std::string>& ignored = {}) {
++    return CheckXrRequirements(
++        {XrTestRequirement::DRI3, XrTestRequirement::WAYLAND_NATIVE_PIXMAP},
++        ignored);
++  }
++
++ private:
++  base::test::ScopedCommandLine scoped_command_line_;
++  base::ScopedEnvironmentVariableOverride no_display_{"DISPLAY"};
++  base::ScopedEnvironmentVariableOverride no_wayland_display_{
++      "WAYLAND_DISPLAY"};
++  base::ScopedEnvironmentVariableOverride no_wayland_socket_{"WAYLAND_SOCKET"};
++  base::ScopedEnvironmentVariableOverride no_runtime_dir_{"XDG_RUNTIME_DIR"};
++  base::ScopedEnvironmentVariableOverride x11_session_{"XDG_SESSION_TYPE",
++                                                       "x11"};
++};
++
++#if BUILDFLAG(SUPPORTS_OZONE_WAYLAND)
++TEST_F(XrLinuxGraphicsRequirementTest, ExplicitWaylandDefersGpuCheck) {
++  command_line()->AppendSwitchASCII(switches::kOzonePlatform, "wayland");
++  EXPECT_TRUE(Check().empty());
++}
++
++TEST_F(XrLinuxGraphicsRequirementTest, AutoWaylandDoesNotRequireX11) {
++  base::ScopedEnvironmentVariableOverride wayland("WAYLAND_DISPLAY",
++                                                  "wayland-test");
++  EXPECT_TRUE(Check().empty());
++  EXPECT_FALSE(command_line()->HasSwitch(switches::kOzonePlatform));
++}
++
++TEST_F(XrLinuxGraphicsRequirementTest, WaylandSessionWinsDisplayTie) {
++  base::ScopedEnvironmentVariableOverride display("DISPLAY", "invalid");
++  base::ScopedEnvironmentVariableOverride wayland("WAYLAND_DISPLAY",
++                                                  "wayland-test");
++  base::ScopedEnvironmentVariableOverride session("XDG_SESSION_TYPE",
++                                                  "wayland");
++  EXPECT_TRUE(Check().empty());
++}
++#endif
++
++#if BUILDFLAG(SUPPORTS_OZONE_X11)
++TEST_F(XrLinuxGraphicsRequirementTest, ExplicitX11StillRequiresDri3) {
++  base::ScopedEnvironmentVariableOverride wayland("WAYLAND_DISPLAY",
++                                                  "wayland-test");
++  base::ScopedEnvironmentVariableOverride session("XDG_SESSION_TYPE",
++                                                  "wayland");
++  command_line()->AppendSwitchASCII(switches::kOzonePlatform, "x11");
++  EXPECT_FALSE(Check().empty());
++}
++
++TEST_F(XrLinuxGraphicsRequirementTest, AutoX11StillRequiresDri3) {
++  EXPECT_FALSE(Check().empty());
++  EXPECT_FALSE(command_line()->HasSwitch(switches::kOzonePlatform));
++}
++
++TEST_F(XrLinuxGraphicsRequirementTest, Dri3CanStillBeIgnored) {
++  command_line()->AppendSwitchASCII(switches::kOzonePlatform, "x11");
++  EXPECT_TRUE(Check({"DRI3"}).empty());
++  EXPECT_TRUE(Check({"*"}).empty());
++}
++
++TEST_F(XrLinuxGraphicsRequirementTest, Dri3IsNotRecheckedAfterStartup) {
++  command_line()->AppendSwitchASCII(switches::kOzonePlatform, "x11");
++  EXPECT_TRUE(CheckXrRequirements({XrTestRequirement::DRI3}, {},
++                                  /*after_browser_startup=*/true)
++                  .empty());
++}
++#endif
++
++TEST_F(XrLinuxGraphicsRequirementTest, WaylandNativePixmapStringName) {
++  EXPECT_EQ(XrTestRequirementToString(XrTestRequirement::WAYLAND_NATIVE_PIXMAP),
++            "WaylandNativePixmap");
++}
++
++}  // namespace
++}  // namespace vr
+diff --git a/chrome/browser/vr/test/webxr_vr_browser_test.cc b/chrome/browser/vr/test/webxr_vr_browser_test.cc
+index e1fa4dcd55d34..3df111ba62c5d 100644
+--- a/chrome/browser/vr/test/webxr_vr_browser_test.cc
++++ b/chrome/browser/vr/test/webxr_vr_browser_test.cc
+@@ -137,13 +137,25 @@ WebXrVrOpenXrBrowserTestBase::WebXrVrOpenXrBrowserTestBase() {
+   enable_features_.push_back(device::features::kOpenXR);
+   enable_features_.push_back(blink::features::kWebXRVisibilityMask);
+ #if BUILDFLAG(IS_LINUX)
+-  // Without a GPU-backed X server, as under Xvfb, WebGL and frame sharing fail.
++  // WebGL and frame sharing require DRI3 on X11 or native pixmaps on Wayland.
+   runtime_requirements_.push_back(XrTestRequirement::DRI3);
++  runtime_requirements_.push_back(XrTestRequirement::WAYLAND_NATIVE_PIXMAP);
+ #endif
+ }
+ 
+ WebXrVrOpenXrBrowserTestBase::~WebXrVrOpenXrBrowserTestBase() = default;
+ 
++#if BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
++void WebXrVrOpenXrBrowserTestBase::SetUpOnMainThread() {
++  WebXrVrBrowserTestBase::SetUpOnMainThread();
++  if (CheckXrRequirementsHelper(runtime_requirements_, ignored_requirements_,
++                                /*setup_skipped=*/nullptr,
++                                /*after_browser_startup=*/true)) {
++    GTEST_SKIP();
++  }
++}
++#endif
++
+ XrBrowserTestBase::RuntimeType WebXrVrOpenXrBrowserTestBase::GetRuntimeType()
+     const {
+   return XrBrowserTestBase::RuntimeType::RUNTIME_OPENXR;
+diff --git a/chrome/browser/vr/test/webxr_vr_browser_test.h b/chrome/browser/vr/test/webxr_vr_browser_test.h
+index 48a69c7dea5d5..312a82d977a18 100644
+--- a/chrome/browser/vr/test/webxr_vr_browser_test.h
++++ b/chrome/browser/vr/test/webxr_vr_browser_test.h
+@@ -82,6 +82,9 @@ class WebXrVrOpenXrBrowserTestBase : public WebXrVrBrowserTestBase {
+   WebXrVrOpenXrBrowserTestBase();
+   ~WebXrVrOpenXrBrowserTestBase() override;
+   XrBrowserTestBase::RuntimeType GetRuntimeType() const override;
++#if BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
++  void SetUpOnMainThread() override;
++#endif
+ };
+ 
+ class WebXrVrOpenXrBrowserTest : public WebXrVrOpenXrBrowserTestBase {
+-- 
+2.55.0
+

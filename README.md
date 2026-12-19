@@ -8,16 +8,16 @@ WebXR for Linux builds of Chromium, through the OpenXR API, verified against
 [Monado], the open-source reference OpenXR runtime.
 
 The Linux OpenXR backend, its sandbox, frame synchronization and WebXR Layers
-are part of upstream Chromium. This repository carries six pending patches:
-scoped OpenXR CFI exemptions, more WebXR APIs, WebGPU, the in-headset browser
-overlay and OpenXR on by default. NixOS and NVIDIA graphics-driver access is
-upstream.
+are part of upstream Chromium. This repository carries seven pending patches:
+WebGPU, the in-headset browser overlay, OpenXR on by default, Wayland and
+GPU-builder OpenXR browser tests, `XRSession.trackedSources`, and AMD Mesa
+WebGPU enablement. NixOS and NVIDIA graphics-driver access is upstream.
 
 [Monado]: https://monado.dev/
 
 ## Status
 
-As of 2026-11-15. Review states are from Gerrit; milestones use Chromium's
+As of 2026-12-19. Review states are from Gerrit; milestones use Chromium's
 version at landing. Release versions and dates are from
 [chromiumdash](https://chromiumdash.appspot.com/schedule). A change ships in the
 listed milestone unless it misses that milestone's release branch.
@@ -34,20 +34,26 @@ listed milestone unless it misses that milestone's release branch.
 | vr: enable the OpenXR runtime on Linux | [8132979](https://crrev.com/c/8132979) | `71d17e1`, 2026-09-29, r1707175 | M157 | Released in 157.0.8103.38 (2026-11-03) |
 | vr: let the XR sandbox read Flatpak's GPU drivers | [8498995](https://crrev.com/c/8498995) | `5153d78`, 2026-10-02, r1710366 | M157 | Released in 157.0.8103.38 (2026-11-03) |
 | vr: avoid glFinish() in the OpenXR render loop on Linux | [8471692](https://crrev.com/c/8471692) | `acc4a4d`, 2026-10-12, r1717111 | M157 | Released in 157.0.8103.38 (2026-11-03) |
-| vr: support WebXR Layers with OpenXR on Linux | [8471693](https://crrev.com/c/8471693) | `b3c79d4`, 2026-10-19, r1722299 | M158 | Scheduled for 2026-11-17 |
-| vr: refuse inotify in the XR process on Linux | [8639596](https://crrev.com/c/8639596) | `c58f1c2`, 2026-10-26, r1727114 | M158 | Scheduled for 2026-11-17; branch inclusion not checked |
-| vr: initialize the OpenXR graphics binding before sizing views | [8639597](https://crrev.com/c/8639597) | `310fdf9`, 2026-10-27, r1728339 | M159 | Scheduled for 2026-12-08 |
-| vr: make it possible to run the OpenXR browser tests on Linux | [8668230](https://crrev.com/c/8668230) | `8832499`, 2026-10-30, r1731867 | M159 | Scheduled for 2026-12-08 |
-| vr: support WiVRn in the Linux XR sandbox | [8696747](https://crrev.com/c/8696747) | `ab0b506`, 2026-11-04, r1735440 | M159 | Scheduled for 2026-12-08 |
+| vr: support WebXR Layers with OpenXR on Linux | [8471693](https://crrev.com/c/8471693) | `b3c79d4`, 2026-10-19, r1722299 | M158 | Released in 158.0.8127.107 (2026-12-01) |
+| vr: refuse inotify in the XR process on Linux | [8639596](https://crrev.com/c/8639596) | `c58f1c2`, 2026-10-26, r1727114 | M158 | Released in 158.0.8127.107 (2026-12-01); branch inclusion not checked |
+| vr: initialize the OpenXR graphics binding before sizing views | [8639597](https://crrev.com/c/8639597) | `310fdf9`, 2026-10-27, r1728339 | M159 | Released in 159.0.8154.112 (2026-12-17) |
+| vr: make it possible to run the OpenXR browser tests on Linux | [8668230](https://crrev.com/c/8668230) | `8832499`, 2026-10-30, r1731867 | M159 | Released in 159.0.8154.112 (2026-12-17) |
+| vr: support WiVRn in the Linux XR sandbox | [8696747](https://crrev.com/c/8696747) | `ab0b506`, 2026-11-04, r1735440 | M159 | Released in 159.0.8154.112 (2026-12-17) |
 | vr: support NixOS and NVIDIA in the Linux XR sandbox | [8768720](https://crrev.com/c/8768720) | `1133d50`, 2026-11-12, r1742936 | M160 | Scheduled for 2027-01-05 |
 | webxr: support frame rate control with OpenXR | [8473130](https://crrev.com/c/8473130) | `172b31e`, 2026-11-14, r1744932 | M160 | Scheduled for 2027-01-05 |
+| webxr: add XRFrame.predictedDisplayTime | [8510029](https://crrev.com/c/8510029) | `d50320c`, 2026-11-20, r1750879 | M160 | Scheduled for 2027-01-05 |
+| webxr: add XRInputSource.skipRendering | [8844370](https://crrev.com/c/8844370) | `469aedd`, 2026-11-23, r1752316 | M160 | Scheduled for 2027-01-05 |
+| vr: support NVIDIA proprietary Vulkan drivers on FHS Linux in XR sandbox | [8860848](https://crrev.com/c/8860848) | `31e18a0`, 2026-12-04, r1762986 | M161 | Scheduled for 2027-01-19 |
+| vr: grant SteamVR log paths from openvrpaths.vrpath in Linux XR sandbox | [8906007](https://crrev.com/c/8906007) | `b9db2e1`, 2026-12-15, r1773582 | M162 | Scheduled for 2027-02-02 |
 
 - M154 and M155 contain the backend, but nothing reaches it yet.
 - From M157, WebXR over OpenXR works end to end with
   `--enable-features=OpenXR`. The feature is off by default on Linux.
-- M158 adds WebXR Layers. Main now also has the M159 view-size fix,
-  browser-test rendering fixes and WiVRn sandbox support, and the M160
-  NixOS/NVIDIA sandbox support and OpenXR frame rate control.
+- M158 adds WebXR Layers. M159 adds the view-size fix, browser-test rendering
+  fixes and WiVRn sandbox support. M160 adds NixOS/NVIDIA sandbox support,
+  OpenXR frame rate control, `XRFrame.predictedDisplayTime` and
+  `XRInputSource.skipRendering`. M161 adds FHS NVIDIA proprietary Vulkan
+  sandbox support, and M162 adds SteamVR `openvrpaths.vrpath` log paths.
 - Two changes landed twice:
   - The core change was reverted the day it first landed (`de6885c`): its unit
     tests failed the Linux CFI bot's `cfi-icall` check.
@@ -59,38 +65,42 @@ listed milestone unless it misses that milestone's release branch.
 
 | Patch | Change | Gerrit | Review state | Earliest stable |
 | --- | --- | --- | --- | --- |
-| `0001` | vr: scope OpenXR CFI exemptions to runtime dispatch | [8815820](https://crrev.com/c/8815820) | In review (patch set 3) | M160 (2027-01-05) if landed before the 2026-11-30 branch point |
-| `0002` | webxr: add XRFrame.predictedDisplayTime | [8510029](https://crrev.com/c/8510029) | In review (patch set 19) | M160, as above |
-| `0003` | webxr: add XRSession.trackedSources and XRInputSource.skipRendering | [8510030](https://crrev.com/c/8510030) | In review (patch set 19) | M160, as above |
-| `0004` | webxr: support WebGPU sessions with OpenXR on Linux | [8510031](https://crrev.com/c/8510031) | In review (patch set 19) | M160, as above |
-| `0005` | vr: show the WebXR browser overlay on Linux | [8641284](https://crrev.com/c/8641284) | In review (patch set 4) | M160, as above |
-| `0006` | vr: enable OpenXR by default on Linux | [8641285](https://crrev.com/c/8641285) | In review (patch set 4); needs a launch decision | After the launch review |
+| `0001` | webxr: support WebGPU sessions with OpenXR on Linux | [8510031](https://crrev.com/c/8510031) | In review (patch set 28) | M162 (2027-02-02) if landed before the 2027-01-11 branch point |
+| `0002` | vr: show the WebXR browser overlay on Linux | [8641284](https://crrev.com/c/8641284) | In review (patch set 13) | M162, as above |
+| `0003` | vr: enable OpenXR by default on Linux | [8641285](https://crrev.com/c/8641285) | In review (patch set 13); needs a launch decision | After the launch review |
+| `0004` | vr: enable OpenXR browser tests on Wayland | [8848919](https://crrev.com/c/8848919) | In review (patch set 9) | M162, as above |
+| `0005` | vr: enable xr_browser_tests on Linux GPU X11 and Wayland builders | [8844371](https://crrev.com/c/8844371) | In review (patch set 8) | M162, as above |
+| `0006` | webxr: add XRSession.trackedSources | [8510030](https://crrev.com/c/8510030) | In review (patch set 30) | M162, as above |
+| `0007` | gpu: enable WebGPU on Linux for AMD Mesa >= 26.2.4 | [8996708](https://crrev.com/c/8996708) | In review (patch set 2) | M162, as above |
 
-M159 branched on 2026-11-09. Pending changes can ship in M160 if they land
-before its 2026-11-30 branch point; M160 stable is scheduled for 2027-01-05.
+M161 branched on 2026-12-14. Pending changes can ship in M162 if they land
+before its 2027-01-11 branch point; M162 stable is scheduled for 2027-02-02.
 These are not release commitments.
 
-The six Gerrit changes form one relation chain in this order.
+The seven Gerrit changes form the current stack in this order.
 
 ## The patches
 
-Apply `0001` through `0006` in order, on the base in [Base commits](#base-commits).
+Apply `0001` through `0007` in order, on the base in [Base commits](#base-commits).
 
 | Patch | What it adds | How to turn it on |
 | --- | --- | --- |
-| `0001` | Scope OpenXR's indirect-call CFI exemptions to runtime dispatch and use generated Vulkan bindings for imported-fence calls | No flag needed |
-| `0002` | `XRFrame.predictedDisplayTime`, from OpenXR's predicted display time | `--enable-blink-features=WebXRSpecParity` |
-| `0003` | `XRSession.trackedSources` for input sources without a primary action, and `XRInputSource.skipRendering` | `WebXRSpecParity`, and the `tracked-sources` session feature |
-| `0004` | WebGPU sessions (`XRGPUBinding`) on Linux | `--enable-features=OpenXR,WebXRWebGPUBinding` |
-| `0005` | The in-headset browser overlay: permission prompts and capture indicators | On with the session |
-| `0006` | The `OpenXR` feature on by default on Linux, as on Windows | — |
+| `0001` | WebGPU sessions (`XRGPUBinding`) on Linux | `--enable-features=OpenXR,WebXRWebGPUBinding` |
+| `0002` | The in-headset browser overlay: permission prompts and capture indicators | On with the session |
+| `0003` | The `OpenXR` feature on by default on Linux, as on Windows | — |
+| `0004` | Wayland native-pixmap check so OpenXR browser tests run on Wayland | Run `xr_browser_tests` on Wayland |
+| `0005` | `xr_browser_tests` with `--no-xvfb` on Linux GPU X11 and Wayland builders | Enabled in GPU builder configs |
+| `0006` | `XRSession.trackedSources` for input sources without a primary action | `WebXRSpecParity`, and the `tracked-sources` session feature |
+| `0007` | Enable `webgpu_on_vk_via_gl_interop` on Linux for AMD Mesa >= 26.2.4 | On automatically on matching drivers |
 
-How upstream WebXR Layers, `0004` and `0005` work is described under
+How upstream WebXR Layers, `0001` and `0002` work is described under
 [Architecture](#architecture).
 
 The base also includes `XRSession.frameRate`, `supportedFrameRates`,
-`updateTargetFrameRate()` and `frameratechange` for OpenXR, behind
-`--enable-blink-features=WebXRFrameRate`.
+`updateTargetFrameRate()` and `frameratechange` for OpenXR (behind
+`--enable-blink-features=WebXRFrameRate`), plus `XRFrame.predictedDisplayTime`
+and `XRInputSource.skipRendering` (behind
+`--enable-blink-features=WebXRSpecParity`).
 
 ## What works on Linux
 
@@ -103,7 +113,7 @@ The base also includes `XRSession.frameRate`, `supportedFrameRates`,
   here; Monado's simulated HMD is opaque only.
 - **Inline sessions** use the orientation-sensor runtime, as everywhere.
 - **Rendering:** WebGL into the base layer or upstream WebXR Layers, and
-  WebGPU (`0004`).
+  WebGPU (`0001`).
 - **Sandbox:** the OpenXR service runs in its own sandbox.
 - **Window systems:** X11 and Wayland.
 
@@ -159,7 +169,7 @@ The Linux-specific code is in `device/vr/openxr/linux/`:
 flowchart LR
     subgraph Chromium
       R["Renderer<br/>Blink, WebXR, WebGL"]
-      B["Browser<br/>XRRuntimeManagerImpl<br/>VR overlay UI (0005)"]
+      B["Browser<br/>XRRuntimeManagerImpl<br/>VR overlay UI (0002)"]
       G["GPU process<br/>SharedImages"]
       U["XR device service<br/>(sandboxed utility)<br/>OpenXR, Vulkan"]
     end
@@ -243,7 +253,7 @@ one 2D intermediate image cannot hold six faces. On Linux the `layers` feature
 is offered whenever the binding supports layers, and a layer whose type is not
 supported stays inactive.
 
-**WebGPU (`0004`).** WebGPU cannot write to these DMA-BUF images, so an
+**WebGPU (`0001`).** WebGPU cannot write to these DMA-BUF images, so an
 `XRGPUBinding` projection layer draws into an image of its own. At the end of
 the frame that image is copied, and scaled if needed, into the layer's shared
 image over the raster interface.
@@ -277,7 +287,7 @@ ANGLE's desktop-GL display first. ANGLE implements it with GLX on X11 and
 with EGL on Wayland. Mesa exposes `EGL_ANDROID_native_fence_sync`, which the
 GPU fence needs, only on EGL.
 
-### In-headset browser overlay (`0005`)
+### In-headset browser overlay (`0002`)
 
 During an immersive session Chromium can show browser UI in the headset:
 - a notification when a permission prompt is open on the desktop, where the
@@ -401,11 +411,13 @@ without `--no-sandbox`.
 ## Run upstream Chromium (no patches)
 
 Upstream Chromium runs WebXR over OpenXR on Linux from M157 (stable since
-2026-11-03), with `--enable-features=OpenXR`. M158 adds WebXR Layers.
-Current main also includes the M159 view-size fix, browser-test rendering
-fixes and WiVRn sandbox support; main also has NixOS and NVIDIA sandbox
-support and OpenXR frame rate control. WebGPU and the in-headset overlay still
-need the patches here.
+2026-11-03), with `--enable-features=OpenXR`. M158 adds WebXR Layers. M159
+adds the view-size fix, browser-test rendering fixes and WiVRn sandbox
+support. M160 adds NixOS/NVIDIA sandbox support, OpenXR frame rate control,
+`XRFrame.predictedDisplayTime` and `XRInputSource.skipRendering`. M161 adds
+FHS NVIDIA proprietary Vulkan sandbox support, and M162 adds SteamVR
+`openvrpaths.vrpath` log paths. WebGPU and the in-headset overlay still need
+the patches here.
 
 Verified with the Chromium snapshot r1721517 (158.0.8111.0) against Monado,
 with Chromium's sandbox on: the OpenXR service ran in its own `xr_compositing`
@@ -478,7 +490,7 @@ which takes up to 5 s.
 
 | Component | Remote | Base |
 | --- | --- | --- |
-| Chromium | `https://chromium.googlesource.com/chromium/src.git` | `172b31e58f65601307232c6ca0753d819e8039a9` (main, 2026-11-14 UTC, r1744932, 160.0.8162.0) |
+| Chromium | `https://chromium.googlesource.com/chromium/src.git` | `f099b9a67efdfc23387f0d2a8c6a60499e81eade` (main, 2026-12-17 UTC, r1776071, 162.0.8223.0) |
 | Monado | `https://gitlab.freedesktop.org/monado/monado.git` | `v25.1.0` or newer (verified at `v25.1.0-849-gded98428a`) |
 
 The series targets this base, which already includes the merged changes
@@ -539,7 +551,7 @@ must come from the same build, or clients get `XR_ERROR_RUNTIME_UNAVAILABLE`.
 mkdir chromium && cd chromium
 fetch --nohooks chromium
 cd src
-git checkout 172b31e58f65601307232c6ca0753d819e8039a9
+git checkout f099b9a67efdfc23387f0d2a8c6a60499e81eade
 gclient sync
 ./build/install-build-deps.sh
 ```
@@ -587,7 +599,7 @@ XR_RUNTIME_JSON=/path/to/monado/build/openxr_monado-dev.json \
   2>&1 | tee /tmp/chrome-xr.log
 ```
 
-- Without patch `0006`, add `--enable-features=OpenXR`.
+- Without patch `0003`, add `--enable-features=OpenXR`.
 - `--use-angle=vulkan` is optional. It selects the GPU-fence path; see
   [Frame synchronization](#frame-synchronization).
 - Add `--no-sandbox` only if Chromium's base sandbox does not start; see
@@ -600,7 +612,7 @@ On the page:
    [Troubleshooting](#troubleshooting).
 2. Click **Enter VR**. Monado shows the page's dark-blue clear color.
 3. Request a permission or start a capture from the page; each has a keyboard
-   shortcut. The notification or indicator appears in the headset (`0005`).
+   shortcut. The notification or indicator appears in the headset (`0002`).
    Answer the prompt in the desktop dialog.
 4. Press `Esc` or click **Exit VR**.
 

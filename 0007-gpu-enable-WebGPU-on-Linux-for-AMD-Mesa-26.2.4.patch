@@ -1,0 +1,77 @@
+From 9dadee548772be1f735d80d9b5a3b496e63d6276 Mon Sep 17 00:00:00 2001
+From: utzcoz <utzcoz@outlook.com>
+Date: Thu, 17 Dec 2026 01:52:29 +0800
+Subject: [PATCH 7/7] gpu: enable WebGPU on Linux for AMD Mesa >= 26.2.4
+
+Add an AMD (0x1002) Mesa >= 26.2.4 exception to software rendering list
+entry 186 so webgpu_on_vk_via_gl_interop is enabled on verified AMD Mesa
+drivers (tested on Radeon RX 7800 XT / Raphael RADV Mesa 26.2.4) instead
+of requiring ForceEnableWebGpuInterop.
+
+Add a unit test in GpuBlocklistTest covering Mesa >= 26.2.4 vs older and
+non-Mesa driver strings on Linux.
+
+Bug: None
+Change-Id: I4e9d34528bcd58eb72573dba54a4d1ec050de2a4
+---
+ gpu/config/gpu_blocklist_unittest.cc    | 24 ++++++++++++++++++++++++
+ gpu/config/software_rendering_list.json |  8 ++++++++
+ 2 files changed, 32 insertions(+)
+
+diff --git a/gpu/config/gpu_blocklist_unittest.cc b/gpu/config/gpu_blocklist_unittest.cc
+index 60b30e2b361b7..40e28afc8cb6b 100644
+--- a/gpu/config/gpu_blocklist_unittest.cc
++++ b/gpu/config/gpu_blocklist_unittest.cc
+@@ -295,6 +295,30 @@ void TestBlockList(base::span<const GpuControlList::Entry> entries) {
+   }
+ }
+ 
++TEST_F(GpuBlocklistTest, WebGPUOnVulkanViaGLInteropLinuxAMDException) {
++  std::unique_ptr<GpuBlocklist> list(GpuBlocklist::Create());
++  GPUInfo info;
++  info.gpu.vendor_id = 0x1002;
++  info.gpu.device_id = 0x747e;
++  info.gpu.driver_vendor = "Mesa";
++
++  auto is_blocked = [&]() {
++    return list->MakeDecision(GpuControlList::kOsLinux, "6.0", info, {})
++        .contains(GPU_FEATURE_TYPE_WEBGPU_ON_VK_VIA_GL_INTEROP);
++  };
++
++  info.gpu.driver_version = "26.2.4";
++  EXPECT_FALSE(is_blocked());
++  info.gpu.driver_version = "26.3.0";
++  EXPECT_FALSE(is_blocked());
++  info.gpu.driver_version = "26.2.3";
++  EXPECT_TRUE(is_blocked());
++
++  info.gpu.driver_vendor = "AMD";
++  info.gpu.driver_version = "26.2.4";
++  EXPECT_TRUE(is_blocked());
++}
++
+ // It checks software_rendering_list.json
+ TEST_F(GpuBlocklistTest, VerifyGLStrings) {
+   TestBlockList(GetSoftwareRenderingListEntries());
+diff --git a/gpu/config/software_rendering_list.json b/gpu/config/software_rendering_list.json
+index dd6c5cf7901d6..ca8cb35ffb75c 100644
+--- a/gpu/config/software_rendering_list.json
++++ b/gpu/config/software_rendering_list.json
+@@ -1470,6 +1470,14 @@
+             "op": ">=",
+             "value": "535.183.01"
+           }
++        },
++        {
++          "vendor_id": "0x1002",
++          "driver_vendor": "Mesa",
++          "driver_version": {
++            "op": ">=",
++            "value": "26.2.4"
++          }
+         }
+       ],
+       "features": [
+-- 
+2.55.0
+

@@ -1,7 +1,7 @@
-From a7e82b9aa683e377e0e4f6bedb94fa1bf60684c1 Mon Sep 17 00:00:00 2001
+From 8b81b3d02fb23fb572d2e786754a2f54ecb5fbc4 Mon Sep 17 00:00:00 2001
 From: utzcoz <utzcoz@outlook.com>
 Date: Sun, 18 Oct 2026 20:35:15 +0800
-Subject: [PATCH 6/6] vr: enable OpenXR by default on Linux
+Subject: [PATCH 3/7] vr: enable OpenXR by default on Linux
 
 Enable the OpenXR feature by default on Linux, as on Windows, so that
 immersive-vr sessions work with an installed OpenXR runtime without
@@ -29,3 +29,6 @@ index 16fa1f448a7a5..020f33cc7f10c 100644
  
  // Controls whether the spatial entities framework is allowed to use depth-based
  // hit tests or only plane-based ones.
+-- 
+2.55.0
+

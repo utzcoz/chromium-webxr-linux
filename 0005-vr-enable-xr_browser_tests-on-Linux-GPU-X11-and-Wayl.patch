@@ -1,0 +1,1366 @@
+From 74bb197b50ac6163a6afc7a157492b34bc9d0a58 Mon Sep 17 00:00:00 2001
+From: utzcoz <utzcoz@outlook.com>
+Date: Sat, 21 Nov 2026 14:04:57 +0800
+Subject: [PATCH 5/7] vr: enable xr_browser_tests on Linux GPU X11 and Wayland
+ builders
+
+Add xr_browser_tests with --no-xvfb to gpu_linux_release_gtests so it
+runs against the bots' real GPU-backed X11 and Wayland displays instead
+of headless Xvfb, where OpenXR tests skip. This enables coverage on
+default CQ (linux-rel / Linux Release (NVIDIA)), optional GPU CQ
+(linux_optional_gpu_tests_rel), and the Linux GPU Wayland FYI builders.
+
+Also add VR/XR paths to _linux_specific_location_filters so
+linux_optional_gpu_tests_rel runs on CQ for VR/XR changes, matching
+Windows.
+
+Bug: 506004811
+Change-Id: I362b7943148d491a7606f3a5cc06553cc45425fd
+---
+ .../targets/chromium.gpu.fyi.json             | 131 ++++++++++++++++++
+ .../targets/chromium.gpu.fyi.json             |  78 +++++++++++
+ .../targets/chromium.gpu.json                 |  25 ++++
+ .../targets/chromium.gpu.fyi.json             |  27 ++++
+ .../targets/chromium.gpu.fyi.json             |  27 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.fyi.json             |  25 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.json                 |  25 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.fyi.json             |  27 ++++
+ .../targets/chromium.gpu.fyi.json             |  25 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.fyi.json             |  27 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.fyi.json             |  26 ++++
+ .../targets/chromium.gpu.json                 |  25 ++++
+ .../targets/chromium.gpu.json                 |  25 ++++
+ .../targets/chromium.gpu.json                 |  25 ++++
+ .../try/linux-rel/targets/chromium.gpu.json   |  25 ++++
+ .../targets/chromium.gpu.fyi.json             |  51 +++++++
+ infra/config/generated/cq-builders.md         |   3 +
+ infra/config/generated/cq-usage/full.cfg      |  18 +++
+ infra/config/generated/luci/commit-queue.cfg  |  18 +++
+ infra/config/lib/gpu.star                     |   5 +
+ infra/config/targets/bundles.star             |  18 +++
+ 30 files changed, 890 insertions(+)
+
+diff --git a/infra/config/generated/builders/ci/GPU FYI Linux Builder/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/GPU FYI Linux Builder/targets/chromium.gpu.fyi.json
+index 21e939e03bb47..ebea7e55b41e0 100644
+--- a/infra/config/generated/builders/ci/GPU FYI Linux Builder/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/GPU FYI Linux Builder/targets/chromium.gpu.fyi.json	
+@@ -273,6 +273,33 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7550-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu.experimental"
++          },
++          "expiration": 43200,
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+@@ -1067,6 +1094,33 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "10de:2c02-595.58.03",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu.experimental"
++          },
++          "expiration": 43200,
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+@@ -1907,6 +1961,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7340-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+@@ -2642,6 +2722,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7480-25.0.7",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+@@ -3372,6 +3478,31 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "8086:9bc5-23.2.1",
++            "os": "Ubuntu-22.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/GPU FYI Linux Wayland Builder/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/GPU FYI Linux Wayland Builder/targets/chromium.gpu.fyi.json
+index 2ff050a6c7010..e10a2d5e944f0 100644
+--- a/infra/config/generated/builders/ci/GPU FYI Linux Wayland Builder/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/GPU FYI Linux Wayland Builder/targets/chromium.gpu.fyi.json	
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "8086:4680-26.0.8",
++            "os": "Ubuntu-26.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+@@ -802,6 +828,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "1002:7340-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+@@ -1456,6 +1508,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "10de:2783-595.91.07",
++            "os": "Ubuntu-26.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/GPU Linux Builder/targets/chromium.gpu.json b/infra/config/generated/builders/ci/GPU Linux Builder/targets/chromium.gpu.json
+index caeaed5e7434a..bffe8e8db1e85 100644
+--- a/infra/config/generated/builders/ci/GPU Linux Builder/targets/chromium.gpu.json	
++++ b/infra/config/generated/builders/ci/GPU Linux Builder/targets/chromium.gpu.json	
+@@ -89,6 +89,31 @@
+         },
+         "test": "gl_unittests",
+         "test_id_prefix": "ninja://ui/gl:gl_unittests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "10de:2184-595.104.02",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux FYI Experimental Release (AMD RX 9070XT)/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/Linux FYI Experimental Release (AMD RX 9070XT)/targets/chromium.gpu.fyi.json
+index c7d46e479bc31..24c663f2e15fb 100644
+--- a/infra/config/generated/builders/ci/Linux FYI Experimental Release (AMD RX 9070XT)/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/Linux FYI Experimental Release (AMD RX 9070XT)/targets/chromium.gpu.fyi.json	
+@@ -152,6 +152,33 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7550-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu.experimental"
++          },
++          "expiration": 43200,
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux FYI Experimental Release (NVIDIA RTX 5080)/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/Linux FYI Experimental Release (NVIDIA RTX 5080)/targets/chromium.gpu.fyi.json
+index 34d8a5c6c2833..dcf5f1cfc5b06 100644
+--- a/infra/config/generated/builders/ci/Linux FYI Experimental Release (NVIDIA RTX 5080)/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/Linux FYI Experimental Release (NVIDIA RTX 5080)/targets/chromium.gpu.fyi.json	
+@@ -152,6 +152,33 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "10de:2c02-595.58.03",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu.experimental"
++          },
++          "expiration": 43200,
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux FYI Release (AMD RX 5500 XT)/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/Linux FYI Release (AMD RX 5500 XT)/targets/chromium.gpu.fyi.json
+index c77ce4a3915bb..351bf5efd692d 100644
+--- a/infra/config/generated/builders/ci/Linux FYI Release (AMD RX 5500 XT)/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/Linux FYI Release (AMD RX 5500 XT)/targets/chromium.gpu.fyi.json	
+@@ -147,6 +147,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7340-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux FYI Release (AMD RX 7600)/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/Linux FYI Release (AMD RX 7600)/targets/chromium.gpu.fyi.json
+index cf2f1337e7ae9..f6a5cadcad163 100644
+--- a/infra/config/generated/builders/ci/Linux FYI Release (AMD RX 7600)/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/Linux FYI Release (AMD RX 7600)/targets/chromium.gpu.fyi.json	
+@@ -147,6 +147,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7480-25.0.7",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux FYI Release (Intel UHD 630)/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/Linux FYI Release (Intel UHD 630)/targets/chromium.gpu.fyi.json
+index eac2c32e0e2e9..d6666ebab7117 100644
+--- a/infra/config/generated/builders/ci/Linux FYI Release (Intel UHD 630)/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/Linux FYI Release (Intel UHD 630)/targets/chromium.gpu.fyi.json	
+@@ -142,6 +142,31 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "8086:9bc5-23.2.1",
++            "os": "Ubuntu-22.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux FYI Release (Intel UHD 770)/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/Linux FYI Release (Intel UHD 770)/targets/chromium.gpu.fyi.json
+index bca85fcab39c8..660bc99b6e4c3 100644
+--- a/infra/config/generated/builders/ci/Linux FYI Release (Intel UHD 770)/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/Linux FYI Release (Intel UHD 770)/targets/chromium.gpu.fyi.json	
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "8086:4680-26.0.8",
++            "os": "Ubuntu-26.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux Release (NVIDIA)/targets/chromium.gpu.json b/infra/config/generated/builders/ci/Linux Release (NVIDIA)/targets/chromium.gpu.json
+index 0334687ed5305..fca442a283c3f 100644
+--- a/infra/config/generated/builders/ci/Linux Release (NVIDIA)/targets/chromium.gpu.json	
++++ b/infra/config/generated/builders/ci/Linux Release (NVIDIA)/targets/chromium.gpu.json	
+@@ -88,6 +88,31 @@
+         },
+         "test": "gl_unittests",
+         "test_id_prefix": "ninja://ui/gl:gl_unittests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "10de:2184-595.104.02",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux Wayland FYI Release (AMD)/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/Linux Wayland FYI Release (AMD)/targets/chromium.gpu.fyi.json
+index 8c84d917c9ff5..6d12372720836 100644
+--- a/infra/config/generated/builders/ci/Linux Wayland FYI Release (AMD)/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/Linux Wayland FYI Release (AMD)/targets/chromium.gpu.fyi.json	
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "1002:7340-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/ci/Linux Wayland FYI Release (NVIDIA RTX 4070 Super)/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/ci/Linux Wayland FYI Release (NVIDIA RTX 4070 Super)/targets/chromium.gpu.fyi.json
+index 6fd95a339639f..f5f7ab36c5ffe 100644
+--- a/infra/config/generated/builders/ci/Linux Wayland FYI Release (NVIDIA RTX 4070 Super)/targets/chromium.gpu.fyi.json	
++++ b/infra/config/generated/builders/ci/Linux Wayland FYI Release (NVIDIA RTX 4070 Super)/targets/chromium.gpu.fyi.json	
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "10de:2783-595.91.07",
++            "os": "Ubuntu-26.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rel/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rel/targets/chromium.gpu.fyi.json
+index 3c49b08e66a11..8d3721d89087b 100644
+--- a/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rel/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rel/targets/chromium.gpu.fyi.json
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7340-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rx-7600-rel/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rx-7600-rel/targets/chromium.gpu.fyi.json
+index 186d196d21299..f7d74bfd84cef 100644
+--- a/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rx-7600-rel/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rx-7600-rel/targets/chromium.gpu.fyi.json
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7480-25.0.7",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rx-9070xt-exp/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rx-9070xt-exp/targets/chromium.gpu.fyi.json
+index e029d4f43dc0e..7d863942fb791 100644
+--- a/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rx-9070xt-exp/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/gpu-fyi-try-linux-amd-rx-9070xt-exp/targets/chromium.gpu.fyi.json
+@@ -153,6 +153,33 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7550-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu.experimental"
++          },
++          "expiration": 43200,
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-fyi-try-linux-intel-rel/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/gpu-fyi-try-linux-intel-rel/targets/chromium.gpu.fyi.json
+index 55f8f6f26dc2c..c0ca875f14074 100644
+--- a/infra/config/generated/builders/try/gpu-fyi-try-linux-intel-rel/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/gpu-fyi-try-linux-intel-rel/targets/chromium.gpu.fyi.json
+@@ -143,6 +143,31 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "8086:9bc5-23.2.1",
++            "os": "Ubuntu-22.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-fyi-try-linux-intel-uhd770-rel/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/gpu-fyi-try-linux-intel-uhd770-rel/targets/chromium.gpu.fyi.json
+index bca85fcab39c8..660bc99b6e4c3 100644
+--- a/infra/config/generated/builders/try/gpu-fyi-try-linux-intel-uhd770-rel/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/gpu-fyi-try-linux-intel-uhd770-rel/targets/chromium.gpu.fyi.json
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "8086:4680-26.0.8",
++            "os": "Ubuntu-26.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-fyi-try-linux-nvidia-rtx-5080-exp/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/gpu-fyi-try-linux-nvidia-rtx-5080-exp/targets/chromium.gpu.fyi.json
+index 11640c91b7c55..b3f9c4119f771 100644
+--- a/infra/config/generated/builders/try/gpu-fyi-try-linux-nvidia-rtx-5080-exp/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/gpu-fyi-try-linux-nvidia-rtx-5080-exp/targets/chromium.gpu.fyi.json
+@@ -153,6 +153,33 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "10de:2c02-595.58.03",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu.experimental"
++          },
++          "expiration": 43200,
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-fyi-try-linux-wayland-amd-rel/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/gpu-fyi-try-linux-wayland-amd-rel/targets/chromium.gpu.fyi.json
+index 8c84d917c9ff5..6d12372720836 100644
+--- a/infra/config/generated/builders/try/gpu-fyi-try-linux-wayland-amd-rel/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/gpu-fyi-try-linux-wayland-amd-rel/targets/chromium.gpu.fyi.json
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "1002:7340-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-fyi-try-linux-wayland-nvidia-rtx-4070-super-rel/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/gpu-fyi-try-linux-wayland-nvidia-rtx-4070-super-rel/targets/chromium.gpu.fyi.json
+index 6fd95a339639f..f5f7ab36c5ffe 100644
+--- a/infra/config/generated/builders/try/gpu-fyi-try-linux-wayland-nvidia-rtx-4070-super-rel/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/gpu-fyi-try-linux-wayland-nvidia-rtx-4070-super-rel/targets/chromium.gpu.fyi.json
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "wayland",
++            "gpu": "10de:2783-595.91.07",
++            "os": "Ubuntu-26.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/gpu-try-linux-nvidia-rel/targets/chromium.gpu.json b/infra/config/generated/builders/try/gpu-try-linux-nvidia-rel/targets/chromium.gpu.json
+index caeaed5e7434a..bffe8e8db1e85 100644
+--- a/infra/config/generated/builders/try/gpu-try-linux-nvidia-rel/targets/chromium.gpu.json
++++ b/infra/config/generated/builders/try/gpu-try-linux-nvidia-rel/targets/chromium.gpu.json
+@@ -89,6 +89,31 @@
+         },
+         "test": "gl_unittests",
+         "test_id_prefix": "ninja://ui/gl:gl_unittests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "10de:2184-595.104.02",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/linux-dcheck-off-rel/targets/chromium.gpu.json b/infra/config/generated/builders/try/linux-dcheck-off-rel/targets/chromium.gpu.json
+index caeaed5e7434a..bffe8e8db1e85 100644
+--- a/infra/config/generated/builders/try/linux-dcheck-off-rel/targets/chromium.gpu.json
++++ b/infra/config/generated/builders/try/linux-dcheck-off-rel/targets/chromium.gpu.json
+@@ -89,6 +89,31 @@
+         },
+         "test": "gl_unittests",
+         "test_id_prefix": "ninja://ui/gl:gl_unittests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "10de:2184-595.104.02",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/linux-full-remote-rel/targets/chromium.gpu.json b/infra/config/generated/builders/try/linux-full-remote-rel/targets/chromium.gpu.json
+index caeaed5e7434a..bffe8e8db1e85 100644
+--- a/infra/config/generated/builders/try/linux-full-remote-rel/targets/chromium.gpu.json
++++ b/infra/config/generated/builders/try/linux-full-remote-rel/targets/chromium.gpu.json
+@@ -89,6 +89,31 @@
+         },
+         "test": "gl_unittests",
+         "test_id_prefix": "ninja://ui/gl:gl_unittests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "10de:2184-595.104.02",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/linux-rel/targets/chromium.gpu.json b/infra/config/generated/builders/try/linux-rel/targets/chromium.gpu.json
+index caeaed5e7434a..bffe8e8db1e85 100644
+--- a/infra/config/generated/builders/try/linux-rel/targets/chromium.gpu.json
++++ b/infra/config/generated/builders/try/linux-rel/targets/chromium.gpu.json
+@@ -89,6 +89,31 @@
+         },
+         "test": "gl_unittests",
+         "test_id_prefix": "ninja://ui/gl:gl_unittests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "10de:2184-595.104.02",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/builders/try/linux_optional_gpu_tests_rel/targets/chromium.gpu.fyi.json b/infra/config/generated/builders/try/linux_optional_gpu_tests_rel/targets/chromium.gpu.fyi.json
+index 1874d6bbc2e70..aafea5d100e10 100644
+--- a/infra/config/generated/builders/try/linux_optional_gpu_tests_rel/targets/chromium.gpu.fyi.json
++++ b/infra/config/generated/builders/try/linux_optional_gpu_tests_rel/targets/chromium.gpu.fyi.json
+@@ -148,6 +148,32 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_attached": "1",
++            "display_server": "x11",
++            "gpu": "1002:7340-25.2.8",
++            "os": "Ubuntu-24.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+@@ -878,6 +904,31 @@
+         },
+         "test": "vulkan_tests",
+         "test_id_prefix": "ninja://gpu/vulkan:vulkan_tests/"
++      },
++      {
++        "args": [
++          "--no-xvfb"
++        ],
++        "merge": {
++          "script": "//testing/merge_scripts/standard_gtest_merge.py"
++        },
++        "module_name": "//chrome/test:xr_browser_tests",
++        "module_scheme": "gtest",
++        "name": "xr_browser_tests",
++        "swarming": {
++          "containment_type": "AUTO",
++          "dimensions": {
++            "display_server": "x11",
++            "gpu": "8086:9bc5-23.2.1",
++            "os": "Ubuntu-22.04",
++            "pool": "chromium.tests.gpu"
++          },
++          "hard_timeout": 1800,
++          "io_timeout": 1800,
++          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
++        },
++        "test": "xr_browser_tests",
++        "test_id_prefix": "ninja://chrome/test:xr_browser_tests/"
+       }
+     ],
+     "isolated_scripts": [
+diff --git a/infra/config/generated/cq-builders.md b/infra/config/generated/cq-builders.md
+index a4f4e8329defa..17989657096a5 100644
+--- a/infra/config/generated/cq-builders.md
++++ b/infra/config/generated/cq-builders.md
+@@ -918,14 +918,17 @@ builder.
+   * [`//content/browser/xr/.+`](https://cs.chromium.org/chromium/src/content/browser/xr/)
+   * [`//content/test/data/gpu/.+`](https://cs.chromium.org/chromium/src/content/test/data/gpu/)
+   * [`//content/test/gpu/.+`](https://cs.chromium.org/chromium/src/content/test/gpu/)
++  * [`//device/vr/.+`](https://cs.chromium.org/chromium/src/device/vr/)
+   * [`//gpu/.+`](https://cs.chromium.org/chromium/src/gpu/)
+   * [`//media/gpu/.+`](https://cs.chromium.org/chromium/src/media/gpu/)
+   * [`//media/parsers/.+`](https://cs.chromium.org/chromium/src/media/parsers/)
+   * [`//media/video/.+`](https://cs.chromium.org/chromium/src/media/video/)
+   * [`//testing/trigger_scripts/.+`](https://cs.chromium.org/chromium/src/testing/trigger_scripts/)
++  * [`//third_party/blink/renderer/modules/vr/.+`](https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/vr/)
+   * [`//third_party/blink/renderer/modules/webcodecs/.+`](https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/webcodecs/)
+   * [`//third_party/blink/renderer/modules/webgl/.+`](https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/webgl/)
+   * [`//third_party/blink/renderer/modules/webgpu/.+`](https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/webgpu/)
++  * [`//third_party/blink/renderer/modules/xr/.+`](https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/xr/)
+   * [`//third_party/blink/renderer/platform/graphics/gpu/.+`](https://cs.chromium.org/chromium/src/third_party/blink/renderer/platform/graphics/gpu/)
+   * [`//tools/clang/scripts/update.py`](https://cs.chromium.org/search?q=+file:tools/clang/scripts/update.py)
+   * [`//ui/gl/.+`](https://cs.chromium.org/chromium/src/ui/gl/)
+diff --git a/infra/config/generated/cq-usage/full.cfg b/infra/config/generated/cq-usage/full.cfg
+index 91b35197494e1..be3b13f250432 100644
+--- a/infra/config/generated/cq-usage/full.cfg
++++ b/infra/config/generated/cq-usage/full.cfg
+@@ -5193,6 +5193,12 @@ config_groups {
+           gerrit_ref_regexp: ".*"
+           path_regexp: "content/test/gpu/.+"
+         }
++        location_filters {
++          gerrit_host_regexp: ".*"
++          gerrit_project_regexp: ".*"
++          gerrit_ref_regexp: ".*"
++          path_regexp: "device/vr/.+"
++        }
+         location_filters {
+           gerrit_host_regexp: ".*"
+           gerrit_project_regexp: ".*"
+@@ -5223,6 +5229,12 @@ config_groups {
+           gerrit_ref_regexp: ".*"
+           path_regexp: "testing/trigger_scripts/.+"
+         }
++        location_filters {
++          gerrit_host_regexp: ".*"
++          gerrit_project_regexp: ".*"
++          gerrit_ref_regexp: ".*"
++          path_regexp: "third_party/blink/renderer/modules/vr/.+"
++        }
+         location_filters {
+           gerrit_host_regexp: ".*"
+           gerrit_project_regexp: ".*"
+@@ -5241,6 +5253,12 @@ config_groups {
+           gerrit_ref_regexp: ".*"
+           path_regexp: "third_party/blink/renderer/modules/webgpu/.+"
+         }
++        location_filters {
++          gerrit_host_regexp: ".*"
++          gerrit_project_regexp: ".*"
++          gerrit_ref_regexp: ".*"
++          path_regexp: "third_party/blink/renderer/modules/xr/.+"
++        }
+         location_filters {
+           gerrit_host_regexp: ".*"
+           gerrit_project_regexp: ".*"
+diff --git a/infra/config/generated/luci/commit-queue.cfg b/infra/config/generated/luci/commit-queue.cfg
+index 69b56a1fada57..c03ce88a5e161 100644
+--- a/infra/config/generated/luci/commit-queue.cfg
++++ b/infra/config/generated/luci/commit-queue.cfg
+@@ -9598,6 +9598,12 @@ config_groups {
+           gerrit_ref_regexp: ".*"
+           path_regexp: "content/test/gpu/.+"
+         }
++        location_filters {
++          gerrit_host_regexp: ".*"
++          gerrit_project_regexp: ".*"
++          gerrit_ref_regexp: ".*"
++          path_regexp: "device/vr/.+"
++        }
+         location_filters {
+           gerrit_host_regexp: ".*"
+           gerrit_project_regexp: ".*"
+@@ -9628,6 +9634,12 @@ config_groups {
+           gerrit_ref_regexp: ".*"
+           path_regexp: "testing/trigger_scripts/.+"
+         }
++        location_filters {
++          gerrit_host_regexp: ".*"
++          gerrit_project_regexp: ".*"
++          gerrit_ref_regexp: ".*"
++          path_regexp: "third_party/blink/renderer/modules/vr/.+"
++        }
+         location_filters {
+           gerrit_host_regexp: ".*"
+           gerrit_project_regexp: ".*"
+@@ -9646,6 +9658,12 @@ config_groups {
+           gerrit_ref_regexp: ".*"
+           path_regexp: "third_party/blink/renderer/modules/webgpu/.+"
+         }
++        location_filters {
++          gerrit_host_regexp: ".*"
++          gerrit_project_regexp: ".*"
++          gerrit_ref_regexp: ".*"
++          path_regexp: "third_party/blink/renderer/modules/xr/.+"
++        }
+         location_filters {
+           gerrit_host_regexp: ".*"
+           gerrit_project_regexp: ".*"
+diff --git a/infra/config/lib/gpu.star b/infra/config/lib/gpu.star
+index cb474d2d5be34..e4892ba6e5eea 100644
+--- a/infra/config/lib/gpu.star
++++ b/infra/config/lib/gpu.star
+@@ -47,6 +47,11 @@ _android_specific_location_filters = [
+ ]
+ 
+ _linux_specific_location_filters = [
++    # Inclusion filters.
++    cq.location_filter(path_regexp = "device/vr/.+"),
++    cq.location_filter(path_regexp = "third_party/blink/renderer/modules/vr/.+"),
++    cq.location_filter(path_regexp = "third_party/blink/renderer/modules/xr/.+"),
++
+     # Exclusion filters.
+     cq.location_filter(exclude = True, path_regexp = "media/gpu/android/.+"),
+     cq.location_filter(exclude = True, path_regexp = "media/gpu/mac/.+"),
+diff --git a/infra/config/targets/bundles.star b/infra/config/targets/bundles.star
+index 26e545fef9fe3..a25f6fc3b81c9 100644
+--- a/infra/config/targets/bundles.star
++++ b/infra/config/targets/bundles.star
+@@ -4193,6 +4193,23 @@ targets.bundle(
+     },
+ )
+ 
++targets.bundle(
++    name = "gpu_default_and_optional_linux_specific_gtests",
++    targets = [
++        "xr_browser_tests",
++    ],
++    per_test_modifications = {
++        "xr_browser_tests": targets.mixin(
++            args = [
++                # Run against the bot's GPU-backed X11/Wayland display instead
++                # of headless Xvfb, which lacks DRI3/Wayland and skips OpenXR
++                # tests.
++                "--no-xvfb",
++            ],
++        ),
++    },
++)
++
+ targets.bundle(
+     name = "gpu_default_and_optional_win_media_foundation_specific_gtests",
+     targets = [
+@@ -4607,6 +4624,7 @@ targets.bundle(
+ targets.bundle(
+     name = "gpu_linux_release_gtests",
+     targets = [
++        "gpu_default_and_optional_linux_specific_gtests",
+         "gpu_desktop_passthrough_gtests",
+     ],
+ )
+-- 
+2.55.0
+
